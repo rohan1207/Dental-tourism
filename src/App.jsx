@@ -16,7 +16,6 @@ function Loader() {
   );
 }
 
-
 function FadeOverlay({ visible }) {
   return (
     <div
@@ -68,9 +67,21 @@ function CameraRig({ progress, earth, onInsideChange }) {
 }
 
 function App() {
+
+  // --------------------------
+  // ADDED: Mobile detection
+  // --------------------------
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mobile = window.innerWidth < 768;
+    setIsMobile(mobile);
+  }, []);
+  // --------------------------
+
   const sectionRef = useRef(null);
-  const [progress, setProgress] = useState(0); // travel progress 0..1 over first 2 screens
-  const [screenProgress, setScreenProgress] = useState(0); // 0..3 screens
+  const [progress, setProgress] = useState(0);
+  const [screenProgress, setScreenProgress] = useState(0);
   const [earth, setEarth] = useState(null);
   const [inAtmosphere, setInAtmosphere] = useState(false);
 
@@ -79,12 +90,10 @@ function App() {
       const el = sectionRef.current;
       if (!el) return;
       const start = el.offsetTop;
-      const total = el.offsetHeight - window.innerHeight; // total scrollable px in section
-      const y = window.scrollY - start; // px scrolled into section
-      // Screen-based progress: how many viewport heights scrolled inside section (0..3)
+      const total = el.offsetHeight - window.innerHeight;
+      const y = window.scrollY - start;
       const sp = Math.min(Math.max(y / window.innerHeight, 0), 3);
       setScreenProgress(sp);
-      // Camera travel uses first 2 screens only (0..2) mapped to 0..1
       const tp = Math.min(Math.max(sp / 3, 0), 1);
       setProgress(tp);
     }
@@ -93,28 +102,35 @@ function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // When user scrolls past the scene (screenProgress >= 3) we should snap to top
-  // and update the URL to root so the user lands on the home page at top.
   useEffect(() => {
     if (screenProgress >= 3) {
-      // scroll to top of page so user sees homepage from top
       try {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (e) {
         window.scrollTo(0, 0);
       }
-
-      // update history/url without reloading (so path shows "/")
       try {
         window.history.replaceState({}, document.title, '/');
-      } catch (e) {
-        // ignore
-      }
+      } catch (e) {}
     }
   }, [screenProgress]);
 
   return (
     <div className="w-full">
+
+      {/* --------------------------
+          ADDED: PHONE BLOCKING SCREEN
+      --------------------------- */}
+      {isMobile && (
+        <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center text-center px-6">
+          <h2 className="text-white text-3xl font-bold mb-4">Mobile Version Coming Soon</h2>
+          <p className="text-gray-300 text-lg">
+            Please open this website on a laptop or desktop for the full 3D experience.
+          </p>
+        </div>
+      )}
+      {/* --------------------------- */}
+
       <div ref={sectionRef} className="relative" style={{ height: '300vh' }}>
         <div className="sticky top-0 h-screen overflow-hidden bg-gradient-to-b from-black via-blue-950 to-black">
           <Canvas
@@ -127,7 +143,7 @@ function App() {
               <CameraRig progress={progress} earth={earth} onInsideChange={setInAtmosphere} />
             </Suspense>
           </Canvas>
-          {/* Overlay Content */}
+
           <div className="absolute inset-0 pointer-events-none">
             <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-black/50 to-transparent"></div>
             <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/50 to-transparent"></div>
@@ -140,8 +156,9 @@ function App() {
               <p className="mt-6 text-gray-400 text-sm animate-pulse">↓ Scroll to discover more</p>
             </div>
           </div>
-          {/* Fog overlay for atmosphere entry: starts at end of 2nd screen, lasts for 1 screen */}
+
           <FadeOverlay visible={screenProgress >= 2 && screenProgress < 3} />
+
           <style>{`
             @keyframes fade-in {
               from { opacity: 0; transform: translateY(-20px); }
@@ -152,6 +169,7 @@ function App() {
           `}</style>
         </div>
       </div>
+
       <MainHomePage />
     </div>
   );
